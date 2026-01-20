@@ -1,0 +1,2428 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="mobile-web-app-capable" content="yes">
+    <title>CLASSIFIED - OPERATION WINTER STORM</title>
+
+    <!-- 🟢 AGGIUNGI QUESTA RIGA 🟢 -->
+    <script src="https://cdn.jsdelivr.net/npm/@panzoom/panzoom/dist/panzoom.min.js"></script>
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+    <!-- CryptoJS per nascondere le soluzioni -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
+        <style>
+        @import url('https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&display=swap');
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            background: #0a0a0a;
+            color: #00ff41;
+            font-family: 'Courier Prime', monospace;
+            font-size: 14px;
+            overflow-x: hidden;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+            position: fixed;
+            width: 100%;
+            height: 100%;
+            margin: 0;
+            padding: 0;
+        }
+        
+        .header {
+            background: linear-gradient(45deg, #001100, #003300);
+            border-bottom: 2px solid #00ff41;
+            padding: 15px;
+            text-align: center;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+        
+        .header h1 {
+            color: #ff4444;
+            text-shadow: 0 0 10px #ff4444;
+            margin-bottom: 5px;
+            font-size: 1.8em;
+        }
+
+        @media (max-width: 768px) {
+            .header h1 {
+                font-size: 1.2em;
+            }
+            
+            .header .subtitle {
+                font-size: 0.7em;
+            }
+            
+            .header {
+                padding: 10px;
+            }
+        }
+        
+        .header .subtitle {
+            color: #00ff41;
+            font-size: 0.9em;
+            opacity: 0.8;
+        }
+        
+        .status-bar {
+            background: #111;
+            padding: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid #333;
+        }
+        
+        .signal-strength {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .signal-bars {
+            display: flex;
+            gap: 2px;
+        }
+        
+        .signal-bar {
+            width: 4px;
+            background: #333;
+            transition: background 0.3s;
+        }
+        
+        .signal-bar.active {
+            background: #00ff41;
+            box-shadow: 0 0 5px #00ff41;
+        }
+        
+        .timestamp {
+            color: #888;
+            font-size: 0.8em;
+        }
+        
+        .budget-display {
+            color: #ffaa00;
+            font-weight: bold;
+        }
+        
+        .conversations-grid {
+            display: grid;
+            grid-template-columns: 300px 1fr;
+            height: calc(100vh - 120px);
+            min-height: 0; /* IMPORTANTE */
+        }
+
+        @media (max-width: 768px) {
+            .conversations-grid {
+                grid-template-columns: 1fr;
+                grid-template-rows: auto 1fr;
+                height: calc(100vh - 100px);
+                min-height: calc(100vh - 110px);
+                overflow: hidden; /* AGGIUNGI QUESTA */
+            }
+            
+            .sidebar {
+                max-height: 30vh;
+                overflow-y: auto;
+                border-right: none;
+                border-bottom: 2px solid #333;
+            }
+        }
+        
+        .sidebar {
+            background: #111;
+            border-right: 2px solid #333;
+            overflow-y: auto;
+        }
+        
+        .conversation-item {
+            padding: 15px;
+            border-bottom: 1px solid #222;
+            cursor: pointer;
+            transition: all 0.3s;
+            position: relative;
+        }
+        
+        .conversation-item:hover {
+            background: #1a1a1a;
+            border-left: 3px solid #00ff41;
+        }
+        
+        .conversation-item.active {
+            background: #002200;
+            border-left: 3px solid #00ff41;
+        }
+        
+        .conversation-item.locked {
+            opacity: 0.3;
+            cursor: not-allowed;
+            position: relative;
+        }
+        
+        .conversation-item.locked::after {
+            content: "🔒 CRIPTATO";
+            position: absolute;
+            top: 50%;
+            right: 10px;
+            transform: translateY(-50%);
+            color: #ff6666;
+            font-size: 0.7em;
+            font-weight: bold;
+        }
+        
+        .conversation-id {
+            color: #ff4444;
+            font-size: 0.8em;
+            margin-bottom: 5px;
+        }
+        
+        .conversation-name {
+            color: #00ff41;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+        
+        .conversation-preview {
+            color: #888;
+            font-size: 0.8em;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        
+        .conversation-cost {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            color: #ffaa00;
+            font-size: 0.8em;
+            font-weight: bold;
+        }
+        
+        .new-message {
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { opacity: 1; }
+        }
+        
+        .chat-area {
+            background: #0a0a0a;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            height: 100%;
+            overflow: hidden;
+        }
+
+        @media (max-width: 768px) {
+            .chat-area {
+                height: 100%;
+                max-height: 100%;
+            }
+        }
+        
+        .chat-header {
+            background: #1a1a1a;
+            padding: 15px;
+            border-bottom: 1px solid #333;
+        }
+        
+        .chat-messages {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+        }
+        
+        .message {
+            margin-bottom: 15px;
+            max-width: 70%;
+            clear: both; /* Importante per evitare sovrapposizioni */
+        }
+        
+        .message.received {
+            float: left; /* Allinea a sinistra */
+        }
+        
+        .message.sent {
+            float: right; /* Allinea a destra */
+            text-align: right;
+        }
+        
+        .message-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 5px;
+            font-size: 0.8em;
+            color: #888;
+        }
+        
+        .message-bubble {
+            padding: 10px 15px;
+            border-radius: 15px;
+            position: relative;
+            word-wrap: break-word;
+        }
+        
+        .message.received .message-bubble {
+            background: #1a1a1a;
+            border: 1px solid #333;
+            color: #00ff41; /* Verde - FONDAMENTALE */
+        }
+        
+        .message.sent .message-bubble {
+            background: #003300;
+            border: 1px solid #00ff41;
+            color: #fff; /* Bianco */
+        }
+        
+        .encrypted-message {
+            color: #ff6666;
+            font-style: italic;
+            opacity: 0.7;
+        }
+        
+        .access-panel {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start;
+            height: 100%;
+            text-align: center;
+            padding: 20px 15px;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+            box-sizing: border-box;
+        }
+
+        @media (max-width: 768px) {
+            .access-panel {
+                padding: 15px 10px;
+                justify-content: flex-start;
+                padding-top: 30px;
+            }
+            
+            .access-panel h2 {
+                font-size: 1.2em;
+                margin-bottom: 10px;
+            }
+            
+            .access-panel p {
+                font-size: 0.9em;
+                margin-bottom: 15px;
+            }
+        }
+        
+        .lock-icon {
+            font-size: 4em;
+            color: #333;
+            margin-bottom: 20px;
+        }
+        
+        .access-buttons {
+            display: flex;
+            gap: 15px;
+            margin-top: 20px;
+        }
+        
+        .btn {
+            background: #003300;
+            color: #00ff41;
+            border: 2px solid #00ff41;
+            padding: 10px 20px;
+            cursor: pointer;
+            font-family: inherit;
+            font-size: 0.9em;
+            transition: all 0.3s;
+            min-height: 44px; /* Apple Touch Target Size */
+            min-width: 44px;
+        }
+
+        @media (max-width: 768px) {
+            .btn {
+                padding: 14px 18px;
+                font-size: 1em;
+                width: 100%;
+                margin-bottom: 8px;
+            }
+            
+            .access-buttons {
+                flex-direction: column;
+                width: 100%;
+            }
+        }
+        
+        .btn:hover {
+            background: #00ff41;
+            color: #000;
+            box-shadow: 0 0 20px #00ff41;
+        }
+        
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        
+        .warning {
+            color: #ff6666;
+            margin-top: 15px;
+            font-size: 0.9em;
+        }
+        
+        .glitch {
+            animation: glitch 0.3s infinite;
+        }
+        
+        @keyframes glitch {
+            0% { transform: translate(0); }
+            20% { transform: translate(-2px, 2px); }
+            40% { transform: translate(-2px, -2px); }
+            60% { transform: translate(2px, 2px); }
+            80% { transform: translate(2px, -2px); }
+            100% { transform: translate(0); }
+        }
+
+        /* ----------------- Audio Stage / cinematic UI ----------------- */
+        .audio-stage {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        display: none; /* hidden by default */
+        align-items: center;
+        justify-content: center;
+        backdrop-filter: blur(6px) saturate(1.1);
+        background: linear-gradient(180deg, rgba(0,0,0,0.85), rgba(0,0,0,0.95));
+        color: #00ff41;
+        padding: 20px;
+        }
+
+        /* quando aperto */
+        .audio-stage.active { display: flex; }
+
+        .audio-container {
+        width: min(1100px, 96%);
+        max-height: 90vh;
+        background: linear-gradient(180deg, rgba(6,10,6,0.7), rgba(3,6,3,0.9));
+        border: 1px solid rgba(0,255,65,0.12);
+        box-shadow: 0 20px 60px rgba(0,0,0,0.8);
+        border-radius: 14px;
+        overflow: hidden;
+        display: grid;
+        grid-template-columns: 1fr 360px;
+        }
+
+        /* pannello centrale (dettaglio traccia) */
+        .audio-center {
+        padding: 26px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        overflow-y: auto;
+        }
+
+        /* right column: playlist / info */
+        .audio-side {
+        background: linear-gradient(90deg, rgba(0,0,0,0.2), rgba(0,0,0,0.35));
+        padding: 18px;
+        border-left: 1px solid rgba(0,255,65,0.04);
+        }
+
+        /* audio tile */
+        .audio-tile {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        padding: 10px;
+        border-radius: 10px;
+        cursor: pointer;
+        transition: transform .18s ease, box-shadow .18s ease;
+        border: 1px solid rgba(255,255,255,0.02);
+        margin-bottom: 10px;
+        }
+        .audio-tile:hover { transform: translateY(-4px); box-shadow: 0 8px 30px rgba(0,0,0,0.6); }
+        .audio-tile.locked { opacity: 0.45; cursor: pointer; filter: grayscale(.2); }
+
+        .audio-tile .meta { font-size: 0.92em; color: #aaFF9B; }
+        .audio-tile .cost { margin-left: auto; color: #ffcc66; font-weight: 700; }
+
+        /* big play button & waveform-ish bar */
+        .cinematic-player {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        align-items: center;
+        justify-content: center;
+        }
+        .big-play {
+        background: linear-gradient(90deg,#00b84d,#005b2e);
+        color: #000;
+        border-radius: 999px;
+        padding: 18px 30px;
+        font-weight: 900;
+        font-size: 1.05em;
+        box-shadow: 0 10px 40px rgba(0,150,80,0.12), 0 0 40px rgba(0,255,65,0.04) inset;
+        border: none;
+        }
+        .cinematic-wave {
+        width: 100%;
+        height: 60px;
+        border-radius: 8px;
+        background: linear-gradient(90deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+        display: flex;
+        gap: 3px;
+        align-items: center;
+        padding: 6px;
+        }
+        .cinematic-wave .bar { flex: 1; height: 100%; background: rgba(0,255,65,0.06); border-radius: 2px; transform-origin: bottom; transition: height 120ms linear; }
+
+        .audio-footer { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:10px 6px; color:#999; }
+
+        /* small screens */
+        @media (max-width: 720px) {
+        .audio-container { grid-template-columns: 1fr; max-height: 92vh; }
+        .audio-side { order: 3; border-left: none; border-top: 1px solid rgba(0,255,65,0.04); }
+        .audio-stage { padding: 12px; }
+        .big-play { padding: 14px 20px; }
+        }
+
+        body {
+        /* ... stili esistenti ... */
+        position: relative; /* Necessario per il posizionamento degli pseudo-elementi */
+            }
+
+        /* Aggiungi questo nuovo blocco */
+        body::before {
+            content: " ";
+            display: block;
+            position: fixed; /* Fisso sullo schermo */
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: 
+                /* Vignette (bordi scuri) */
+                radial-gradient(ellipse at center, rgba(0,0,0,0) 0%, rgba(0,0,0,0.8) 100%),
+                /* Scan lines (righe orizzontali) */
+                repeating-linear-gradient(rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.05) 1px, transparent 1px, transparent 3px);
+            z-index: 1; /* Sopra a tutto ma non interattivo */
+            pointer-events: none; /* Fa in modo che non si possa cliccare l'overlay */
+            animation: flicker 0.15s infinite;
+        }
+
+        @keyframes flicker {
+        0% { opacity: 0.8; }
+        5% { opacity: 0.9; }
+        10% { opacity: 0.85; }
+        25% { opacity: 0.95; }
+        50% { opacity: 0.9; }
+        100% { opacity: 1; }
+        }
+        
+        .text-scramble {
+        display: inline-block;
+    }
+
+        body::after {
+        content: '';
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 200%; /* Più largo per lo scorrimento */
+        height: 200%; /* Più alto per lo scorrimento */
+        z-index: -1; /* Dietro a tutto */
+        opacity: 0.1;
+        background-image: 
+            linear-gradient(rgba(0, 255, 65, 0.3) 1px, transparent 1px),
+            linear-gradient(90deg, rgba(0, 255, 65, 0.3) 1px, transparent 1px);
+        background-size: 30px 30px;
+        animation: scrollGrid 10s linear infinite;
+    }
+
+    @keyframes scrollGrid {
+        0% { transform: translate(0, 0); }
+        100% { transform: translate(-30px, -30px); }
+    }
+
+    /* Glow generale per i testi importanti */
+    .header h1, .btn:hover, .conversation-item.active .conversation-name, .chat-header, .budget-display, .access-panel h2 {
+        text-shadow: 0 0 5px rgba(0, 255, 65, 0.7), 0 0 10px rgba(0, 255, 65, 0.5);
+    }
+
+    /* Glow più intenso per i titoli di allerta */
+    .header h1 {
+        color: #ff4444; /* Manteniamo il rosso */
+        text-shadow: 0 0 5px #ff4444, 0 0 15px rgba(255, 68, 68, 0.7);
+    }
+
+    /* Glow per i bordi attivi */
+    .btn:hover {
+        box-shadow: 0 0 15px #00ff41, inset 0 0 5px rgba(0, 255, 65, 0.5);
+    }
+
+    .conversation-item.active {
+        box-shadow: inset 0 0 20px rgba(0, 50, 0, 0.8);
+    }
+
+    @keyframes bootUp {
+        from {
+            opacity: 0;
+            transform: translateY(20px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    .access-panel {
+        animation: bootUp 0.8s cubic-bezier(0.25, 1, 0.5, 1);
+    }
+    
+    .loading-bar-container {
+        width: 80%;
+        max-width: 300px;
+        height: 10px;
+        background: #111;
+        border: 1px solid #00ff41;
+        margin: 20px auto;
+        padding: 2px;
+    }
+
+    .loading-bar {
+        width: 0%;
+        height: 100%;
+        background: #00ff41;
+        box-shadow: 0 0 10px #00ff41;
+        animation: loading 1.5s linear forwards;
+    }
+
+    @keyframes loading {
+        from { width: 0%; }
+        to { width: 100%; }
+    }
+
+    /* GEOSPAZIALE - MOBILE FIRST */
+    .overlay-stage {
+        position: fixed;
+        inset: 0;
+        z-index: 9998;
+        background: #000;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+    }
+
+    .recon-header {
+        background: #111;
+        border-bottom: 2px solid #004455;
+        padding: 12px 10px;
+        height: auto;
+        min-height: 50px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-shrink: 0;
+        flex-wrap: wrap;
+    }
+
+    .recon-header h3 {
+        font-size: 0.9em;
+        margin: 0;
+        flex: 1;
+    }
+
+    .recon-content {
+        display: flex;
+        flex-direction: column;
+        flex-grow: 1;
+        overflow: hidden;
+        height: 100%;
+    }
+
+    /* MAPPA - OCCUPA 60% SCHERMO */
+    .map-container {
+        position: relative;
+        background: #050505;
+        overflow: hidden;
+        flex: 0 0 60%;
+        cursor: crosshair;
+        touch-action: none;
+        -webkit-user-select: none;
+        user-select: none;
+    }
+
+    .panzoom-viewport {
+        width: 100%;
+        height: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+    }
+
+    #mapImage {
+        max-width: none;
+        max-height: none;
+        width: 200%;
+        height: auto;
+        object-fit: contain;
+    }
+
+    /* SIDEBAR - OCCUPA 40% SCHERMO */
+    .recon-sidebar {
+        width: 100%;
+        background: #0a0a0a;
+        border-top: 2px solid #004455;
+        padding: 12px;
+        display: flex;
+        flex-direction: column;
+        overflow-y: auto;
+        flex: 0 0 40%;
+        z-index: 20;
+    }
+
+    .recon-sidebar h4 {
+        margin: 0 0 8px 0;
+        font-size: 1em;
+    }
+
+    #reconClue {
+        background: #001122;
+        border: 1px solid #00aaff;
+        padding: 10px;
+        margin-bottom: 10px;
+        color: #ffaa00;
+        font-size: 0.85em;
+        max-height: 100px;
+        overflow-y: auto;
+        flex-shrink: 0;
+    }
+
+    #reconActions {
+        flex-shrink: 0;
+    }
+
+    .confirm-location-btn {
+        width: 100%;
+        margin-bottom: 10px;
+    }
+
+    .coords-display {
+        margin-top: 10px;
+        padding-top: 10px;
+        border-top: 1px solid #004455;
+        font-size: 0.8em;
+        color: #888;
+        flex-shrink: 0;
+    }
+
+    #coordsOutput {
+        display: block;
+        color: #00aaff;
+        font-weight: bold;
+        margin-top: 4px;
+    }
+
+    /* TARGET PIN PIÙ VISIBILE */
+    .target-pin {
+        position: absolute;
+        width: 40px;
+        height: 40px;
+        background: rgba(255, 0, 0, 0.7);
+        border: 4px solid #fff;
+        border-radius: 50%;
+        transform: translate(-50%, -50%);
+        box-shadow: 0 0 20px #ff0000;
+        pointer-events: none;
+        z-index: 100;
+    }
+
+    /* DESKTOP: LAYOUT ORIZZONTALE */
+    @media (min-width: 769px) {
+        .recon-content {
+            flex-direction: row;
+        }
+        
+        .map-container {
+            flex: 1;
+            border-bottom: none;
+            border-right: 2px solid #004455;
+        }
+        
+        .recon-sidebar {
+            width: 350px;
+            flex: 0 0 350px;
+            border-top: none;
+            border-left: 2px solid #004455;
+        }
+        
+        #mapImage {
+            width: 100%;
+            height: 100%;
+        }
+    }
+
+    .selection-panel {
+        background: #0a0a0a;
+        border: 1px solid #00aaff;
+        padding: 20px;
+        width: 90%;
+        max-width: 600px;
+        text-align: center;
+        max-height: 80vh;
+        overflow-y: auto;
+    }
+
+    @media (max-width: 768px) {
+        .selection-panel {
+            width: 95%;
+            padding: 15px;
+            max-height: 90vh;
+        }
+        
+        .selection-panel h2 {
+            font-size: 1.1em;
+        }
+    }
+    #missionList {
+        margin: 20px 0;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+    }
+    .mission-item {
+        background: #111;
+        border: 1px solid #333;
+        padding: 15px;
+        text-align: left;
+        cursor: pointer;
+        transition: all 0.2s;
+    }
+    .mission-item:hover {
+        border-color: #00aaff;
+        background: #001122;
+    }
+    .mission-item.solved {
+        opacity: 0.4;
+        cursor: not-allowed;
+        background: #002200;
+        border-color: #00ff41;
+    }
+
+    /* INPUT MOBILE-FRIENDLY */
+    @media (max-width: 768px) {
+        input[type="text"] {
+            font-size: 16px !important; /* Previene zoom iOS */
+            padding: 12px !important;
+            width: 100% !important;
+            max-width: 100%;
+            box-sizing: border-box;
+        }
+        
+        @media (max-width: 768px) {
+            .access-panel {
+                padding: 15px 10px;
+                width: 100%;
+                box-sizing: border-box;
+                overflow-y: auto;
+                max-height: 100%;
+            }
+        }
+        
+        .message {
+            max-width: 85%;
+        }
+        
+        .chat-messages {
+            padding: 15px 10px;
+        }
+    }
+
+    /* FORCE MOBILE LAYOUT */
+    @media (max-width: 768px) {
+        * {
+            -webkit-tap-highlight-color: rgba(0, 255, 65, 0.2);
+        }
+        
+        body, html {
+            width: 100vw;
+            overflow-x: hidden;
+            position: fixed;
+            overscroll-behavior: none;
+        }
+        
+        .header, .status-bar, .conversations-grid {
+            width: 100%;
+            max-width: 100vw;
+        }
+        
+        input, button, select, textarea {
+            font-size: 16px !important; /* Previene zoom iOS */
+        }
+    }
+
+    /* FIX CAMPO LOGIN VISIBILE */
+    @media (max-width: 768px) {
+        .access-panel > div:first-child {
+            width: 100%;
+        }
+        
+        .lock-icon {
+            font-size: 3em;
+            margin-bottom: 15px;
+        }
+        
+        #teamCode {
+            -webkit-appearance: none;
+            appearance: none;
+            border-radius: 4px;
+        }
+        
+        #loginBtn {
+            -webkit-appearance: none;
+            appearance: none;
+            border-radius: 4px;
+        }
+    }
+
+    /* 🟢 FINE BLOCCO CSS 🟢 */   
+
+
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>⚠ CLASSIFIED SURVEILLANCE SYSTEM ⚠</h1>
+        <div class="subtitle">OPERATION WINTER STORM - AUTHORIZED PERSONNEL ONLY</div>
+    </div>
+    
+    <div class="status-bar">
+        <div class="signal-strength">
+            <span>SIGNAL:</span>
+            <div class="signal-bars" id="signalBars">
+                <div class="signal-bar" style="height: 8px"></div>
+                <div class="signal-bar" style="height: 12px"></div>
+                <div class="signal-bar" style="height: 16px"></div>
+                <div class="signal-bar" style="height: 20px"></div>
+                <div class="signal-bar" style="height: 24px"></div>
+            </div>
+        </div>
+        <div class="timestamp" id="timestamp"></div>
+        <div class="budget-display" id="budget">BUDGET: €0</div>
+    </div>
+    
+    <div class="conversations-grid">
+        <div class="sidebar" id="sidebar">
+            <!-- Le conversazioni verranno generate dinamicamente -->
+        </div>
+        
+        <div class="chat-area" id="chatArea">
+            <div class="access-panel">
+                <div class="lock-icon">🔒</div>
+                <h2>SISTEMA DI INTERCETTAZIONE ATTIVO</h2>
+                <p>Seleziona una linea telefonica dalla lista per iniziare il monitoraggio.</p>
+                <p class="warning">⚠ Ogni accesso costa budget. Usare con parsimonia.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- AUDIO STAGE: inserire prima di </body> -->
+    <div id="audioStage" class="audio-stage" aria-hidden="true">
+    <div class="audio-container" role="dialog" aria-modal="true" aria-label="Intercettazioni audio">
+        <div class="audio-center">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+            <div>
+            <div style="font-weight:800; color:#ff6666; font-size:0.95em;">⚠ AUDIO INTERCETTATI</div>
+            <div style="font-size:1.2em; font-weight:700; color:#00ff41;">Sala di ascolto — FASE AUDIO</div>
+            </div>
+            <div>
+            <button class="btn" id="closeAudioStage" style="background:#660000; border-color:#ff6666;">CHIUDI</button>
+            </div>
+        </div>
+
+        <div id="currentAudioInfo" style="margin-top:14px;">
+            <!-- dettagli traccia caricati dinamicamente -->
+            <div style="opacity:.9; font-size:0.95em;" id="audioTitle">Seleziona una traccia nella playlist</div>
+            <div id="audioSubtitle" style="color:#888; margin-top:6px; font-size:0.85em;">Costo: — | Durata: —</div>
+        </div>
+
+        <div class="cinematic-player" style="margin-top:16px;">
+            <audio id="cinemaAudio" preload="none" controls style="width:100%; background:transparent;"></audio>
+            <div class="cinematic-wave" id="cinematicWave" aria-hidden="true"></div>
+            <div class="audio-footer">
+            <div id="audioLockNotice" style="color:#ff6666; font-weight:700;"></div>
+            <div id="audioControlsHint" style="color:#888; font-size:0.85em;">Usa play/pause e chiudi quando hai finito</div>
+            </div>
+        </div>
+
+        <div id="audioPuzzleArea" style="margin-top:12px;"></div>
+        </div>
+
+        <aside class="audio-side">
+        <div style="font-weight:700; margin-bottom:12px;">Playlist disponibile</div>
+        <div id="audioPlaylist" style="overflow:auto; max-height:62vh; padding-right:6px;">
+            <!-- Le tracce verranno aggiunte qui -->
+        </div>
+
+        <!-- 🟢 INIZIO BLOCCO HTML NUOVA FASE GEOSPAZIALE 🟢 -->
+
+        <div id="geoReconStage" class="overlay-stage" style="display: none; flex-direction: column;">
+            <div class="recon-header">
+                <h3>// GEOLOCALIZZAZIONE AVANZATA - NOMINAL CLASSIFIED //</h3>
+                <button class="btn" id="closeGeoReconStage">CHIUDI CONNESSIONE</button>
+            </div>
+            <div class="recon-content">
+                <div class="map-container" id="mapContainer">
+                    <!-- La struttura è cambiata per Panzoom -->
+                    <div class="panzoom-viewport">
+                        <img src="images/mappa_citta.png" alt="Mappa Tattica" id="mapImage">
+                    </div>
+                    <!-- Mirino che si muove con il mouse -->
+                    <div class="crosshairs" id="crosshairs"></div>
+                    <!-- "Pin" che appare al click -->
+                    <div class="target-pin" id="targetPin" style="display: none;"></div>
+                </div>
+                <div class="recon-sidebar">
+                    <h4>INDICE DI RICERCA</h4>
+                    <div id="reconClue">
+                        <p>Nessuna missione attiva.</p>
+                    </div>
+                    <div id="reconActions">
+                        <button class="btn confirm-location-btn" id="confirmLocationBtn">
+                            CONFERMA POSIZIONE
+                        </button>
+
+                        <!-- 🔴 BOTTONE AMMINISTRATORE (NASCOSTO DI BASE) 🔴 -->
+                        <button class="btn" id="adminSetTargetBtn" style="display:none; background:#440000; border:1px solid red; margin-top:10px; width:100%;">
+                            [ADMIN] IMPOSTA PUNTO COME SOLUZIONE
+                        </button>
+
+                        <div class="warning" style="margin-top: 10px;">
+                            ⚠ Ogni tentativo di conferma costa: €<span id="reconAttemptCost">0</span>
+                        </div>
+                    </div>
+
+                    
+
+                        <div class="warning" style="margin-top: 10px;">
+                            ⚠ Ogni tentativo di conferma costa: €<span id="reconAttemptCost">0</span>
+                        </div>
+                    </div>
+                    <div id="reconFeedback" style="margin-top: 20px; color: #ffaa00;"></div>
+
+                    <!-- 🟢 AGGIUNGI QUESTO NUOVO BLOCCO QUI, ALLA FINE DELLA SIDEBAR 🟢 -->
+                    <div class="coords-display" style="margin-top: auto; padding-top: 15px; border-top: 1px solid #004455; font-size: 0.9em; color: #888;">
+                        <span>COORDINATE PUNTATORE:</span>
+                        <span id="coordsOutput" style="color: #00aaff; font-weight: bold;">X: ----, Y: ----</span>
+                    </div>
+                    <!-- 🟢 FINE BLOCCO DA AGGIUNGERE 🟢 -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Pannello di selezione missione -->
+        <div id="geoReconSelectionStage" class="overlay-stage" style="display: none;">
+            <div class="selection-panel">
+                <h2>SELEZIONA MISSIONE DI RICOGNIZIONE</h2>
+                <div id="missionList">
+                    <!-- Le missioni verranno popolate qui -->
+                </div>
+                <button class="btn" id="closeReconSelection">ANNULLA</button>
+            </div>
+        </div>
+
+        <!-- 🟢 FINE BLOCCO HTML 🟢 -->
+        <div style="margin-top:12px; font-size:0.85em; color:#777;">
+            <div>🔹 Ogni traccia addebita il costo dal budget residuo della squadra</div>
+            <div>🔹 Alcune tracce sono bloccate e richiedono parola d'ordine o enigma</div>
+        </div>
+        </aside>
+    </div>
+    </div>
+
+
+    <script>
+        
+        // --- CONFIGURAZIONE FIREBASE ---
+        const firebaseConfig = {
+            apiKey: "AIzaSyAgo-1UUPXzxCH9PWTqT_pxqpEUdHmk1Ow",
+            authDomain: "spy-story-marcus-2.firebaseapp.com",
+            projectId: "spy-story-marcus-2",
+            storageBucket: "spy-story-marcus-2.firebasestorage.app",
+            messagingSenderId: "816253103574",
+            appId: "1:816253103574:web:de6ad9274a004f558e0877"
+            };
+
+        // Inizializza Firebase
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+
+        // Variabili di gioco
+        let conversations = [];
+        let geoReconMissions = [];
+        let currentBudget = 0;
+        let currentTeam = null;
+        let teamDocRef = null; // Riferimento al documento della squadra su Firebase
+        let panzoomInstance = null; // Per la mappa
+        let debugMode = false; // Metti 'true' per vedere le coordinate quando clicchi sulla mappa (per setup)            
+              
+
+        // --- FUNZIONI DI CARICAMENTO E VERIFICA REMOTA ---
+
+        async function loadGameManifest() {
+            try {
+                // 1. Scarica la lista delle chat (solo ID, Nomi, Costi)
+                const commsSnap = await db.collection('manifest').get();
+                conversations = commsSnap.docs.map(doc => {
+                    const data = doc.data();
+                    return {
+                        id: doc.id,
+                        name: data.name,
+                        cost: data.cost,
+                        preview: data.preview || "Segnale rilevato...",
+                        type: data.type || "unknown",
+                        important: data.important || false,
+                        unlocked: !data.locked, // Se nel DB è true, qui è false
+                        // Prepariamo oggetti vuoti per i dati segreti
+                        audio: data.hasAudio ? { cost: data.audioCost, locked: true, file: null } : null,
+                        puzzle: data.hasPuzzle ? { hintCost: data.hintCost, question: null } : null, // Domanda null finché non clicchi
+                        messages: [] // Vuoto finché non paghi
+                    };
+                });
+
+                // 2. Scarica la lista delle missioni GEO
+                const geoSnap = await db.collection('manifest_geo').get();
+                geoReconMissions = geoSnap.docs.map(doc => {
+                    const data = doc.data();
+                    return {
+                        id: doc.id,
+                        title: data.title,
+                        cost: data.cost,
+                        attemptCost: data.attemptCost,
+                        solved: false,
+                        clue: "Dati criptati...", // Nascosto
+                        target: null // Nascosto
+                    };
+                });
+                
+                console.log("Manifest caricato correttamente.");
+                return true;
+            } catch (e) {
+                console.error("Errore Manifest:", e);
+                alert("Errore caricamento dati di gioco. Ricarica la pagina.");
+                return false;
+            }
+        }
+
+        // Verifica la risposta chiedendo a Firebase (Nessun hash nel codice!)
+        async function checkRemoteAnswer(elementId, userAnswer) {
+            const cleanAnswer = userAnswer.trim().toUpperCase();
+            try {
+                // Cerca nel DB 'solutions' il documento con l'ID dell'enigma
+                const docSnap = await db.collection('solutions').doc(elementId).get();
+                if (docSnap.exists) {
+                    return docSnap.data().answer === cleanAnswer;
+                }
+            } catch (error) {
+                console.error("Errore verifica:", error);
+            }
+            return false;
+        }
+                
+        // Inizializzazione
+        function init() {
+            updateTimestamp();
+            updateSignalStrength();
+            showLoginPanel();
+            setInterval(updateTimestamp, 1000);
+            setInterval(updateSignalStrength, 3000);
+        }
+
+        // Aggiungila insieme alle altre funzioni di utility
+        function typeWriter(element, text, speed = 50) {
+            let i = 0;
+            element.innerHTML = ''; // Pulisce l'elemento
+            const cursor = document.createElement('span');
+            cursor.style.color = '#00ff41';
+            cursor.innerHTML = '&#9646;'; // Cursore a blocchetto
+            element.appendChild(cursor);
+
+            function type() {
+                if (i < text.length) {
+                    cursor.insertAdjacentText('beforebegin', text.charAt(i));
+                    i++;
+                    setTimeout(type, speed);
+                } else {
+                    // Rimuove il cursore lampeggiante alla fine
+                    cursor.style.animation = 'pulse 1s infinite';
+                }
+            }
+            type();
+        }
+
+        function showLoginPanel() {
+            const chatArea = document.getElementById('chatArea');
+            chatArea.innerHTML = `
+                <div class="access-panel" style="overflow-y: auto; -webkit-overflow-scrolling: touch; height: 100%; display: flex; flex-direction: column; justify-content: flex-start; padding-top: 20px;">
+                    <div style="flex-shrink: 0;">
+                        <div class="lock-icon">🔐</div>
+                        <h2>AUTENTICAZIONE AGENZIA</h2>
+                        <p>Inserire codice identificativo agenzia per accedere al sistema</p>
+                        <div style="margin: 20px auto; width: 90%; max-width: 300px;">
+                            <input type="text" id="teamCode" placeholder="es. FBI-001, KGB-002..." 
+                                style="background: #1a1a1a; border: 2px solid #00ff41; color: #00ff41; 
+                                        padding: 14px; font-family: inherit; width: 100%; text-align: center;
+                                        text-transform: uppercase; font-size: 16px; box-sizing: border-box;
+                                        display: block; margin: 0 auto;">
+                        </div>
+                        <div class="access-buttons" style="display: flex; flex-direction: column; gap: 10px; width: 90%; max-width: 300px; margin: 0 auto;">
+                            <button class="btn" id="loginBtn" style="width: 100%; margin: 0;">
+                                ACCEDI AL SISTEMA
+                            </button>
+                        </div>
+                        <div id="loginError" style="margin-top: 15px; color: #ff6666; font-size: 0.9em;"></div>
+                        <div style="margin-top: 30px; color: #666; font-size: 0.8em; padding: 0 15px;">
+                            <p>🔹 CODICI VALIDI: FBI-001, KGB-002, CIA-003, MI6-004, MOSSAD-005</p>
+                            <p>🔹 Ogni agenzia ha budget iniziale: €500</p>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            const titleElement = chatArea.querySelector('h2');
+            const pElement = chatArea.querySelector('p');
+            
+            // Salva i testi originali e poi avvia l'effetto
+            const originalTitle = titleElement.textContent;
+            const originalP = pElement.textContent;
+            
+            titleElement.textContent = '';
+            pElement.textContent = '';
+            
+            setTimeout(() => {
+                typeWriter(titleElement, originalTitle, 75);
+            }, 200); // Piccolo ritardo per effetto scenico
+
+            setTimeout(() => {
+                typeWriter(pElement, originalP, 30);
+            }, 1500); // Parte dopo il titolo
+
+            // Enter per login
+            const inputEl = document.getElementById('teamCode');
+            inputEl.addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') {
+                    authenticateTeam();
+                }
+            });
+
+            document.getElementById('loginBtn').addEventListener('click', authenticateTeam);
+        }
+
+        
+        // 1. AUTENTICAZIONE (VERSIONE BLINDATA - SOLO CODICI ESISTENTI)
+        async function authenticateTeam() {
+            const teamCodeInput = document.getElementById('teamCode');
+            const teamCode = (teamCodeInput && teamCodeInput.value) ? teamCodeInput.value.toUpperCase().trim() : '';
+            const errorDiv = document.getElementById('loginError');
+
+            if (!teamCode) { 
+                errorDiv.textContent = '❌ Inserire codice agenzia'; 
+                return; 
+            }
+            
+            errorDiv.innerHTML = '<span class="glitch">🔄 VERIFICA CREDENZIALI NEL DATABASE...</span>';
+
+            try {
+                const docRef = db.collection("teams").doc(teamCode);
+                const docSnap = await docRef.get();
+
+                if (docSnap.exists) {
+                    // --- SUCCESSO: LA SQUADRA ESISTE ---
+                    currentTeam = teamCode;
+                    teamDocRef = docRef;
+                    
+                    // Listener real-time per aggiornamenti budget
+                    docRef.onSnapshot((doc) => {
+                        if(doc.exists) {
+                            currentBudget = doc.data().budget;
+                            document.getElementById('budget').textContent = `BUDGET: €${currentBudget}`;
+                        }
+                    });
+
+                    errorDiv.style.color = "#00ff41";
+                    errorDiv.textContent = '✅ IDENTITÀ CONFERMATA. SCARICAMENTO DATI...';
+
+                    // Carica i dati di gioco
+                    await loadGameManifest();
+                    
+                    playSystemSound('accesso_autorizzato.mp3');
+                    setTimeout(() => { showMainInterface(); }, 1000);
+
+                } else {
+                    // --- ERRORE: IL CODICE NON ESISTE ---
+                    playSystemSound('accesso_negato.mp3');
+                    errorDiv.style.color = "#ff4444";
+                    errorDiv.innerHTML = '❌ <b>ACCESSO NEGATO</b><br>CODICE AGENZIA NON RICONOSCIUTO.';
+                    
+                    // Pulisce l'input per riprovare
+                    teamCodeInput.value = '';
+                    teamCodeInput.focus();
+                }
+            } catch (error) {
+                console.error("Errore Login:", error);
+                errorDiv.textContent = '❌ Errore di connessione al server.';
+            }
+        }
+
+        // 2. GESTIONE TRANSAZIONI (Decremento sicuro del budget)
+        async function updateBudgetFirebase(amount, description) {
+            if (!teamDocRef) return { success: false, error: "Non loggato" };
+
+            try {
+                await db.runTransaction(async (transaction) => {
+                    const sfDoc = await transaction.get(teamDocRef);
+                    if (!sfDoc.exists) throw "Documento non trovato!";
+
+                    const newBudget = sfDoc.data().budget - amount;
+                    if (newBudget < 0) throw "Budget insufficiente!";
+
+                    transaction.update(teamDocRef, { 
+                        budget: newBudget,
+                        lastAction: description,
+                        lastUpdate: firebase.firestore.FieldValue.serverTimestamp()
+                    });
+                });
+                return { success: true }; // Il budget si aggiornerà da solo grazie al listener onSnapshot
+            } catch (e) {
+                console.error("Transazione fallita: ", e);
+                return { success: false, error: e };
+            }
+        }
+
+        // 3. VERIFICA RISPOSTE LOCALE (Sicura grazie all'Hashing)
+        function verifyAnswer(userInput, targetHash) {
+            // Calcola l'hash di quello che ha scritto l'utente
+            const userHash = CryptoJS.SHA256(userInput.toUpperCase().trim()).toString();
+            return userHash === targetHash;
+        }
+
+        function showMainInterface() {
+            // Rendi prima la lista conversazioni aggiornata
+            renderConversations();
+
+            const chatArea = document.getElementById('chatArea');
+            if (!chatArea) return;
+
+            // Interfaccia principale: mantiene il look precedente e aggiunge il pulsante per la fase audio
+            chatArea.innerHTML = `
+                <div class="access-panel">
+                    <div class="lock-icon">🔒</div>
+                    <h2>SISTEMA DI INTERCETTAZIONE ATTIVO</h2>
+                    <p>Seleziona una linea telefonica dalla lista per iniziare il monitoraggio.</p>
+                    <p class="warning">⚠ Ogni accesso costa budget. Usare con parsimonia.</p>
+
+                    <div style="margin-top: 20px; display:flex; gap:12px; justify-content:center; flex-wrap:wrap;">
+                        <button class="btn" id="disconnectBtn" style="background: #660000; border-color: #ff6666;">
+                            DISCONNETTI AGENZIA
+                        </button>
+
+                        <button class="btn" id="audioPhaseBtn" style="background: linear-gradient(90deg,#003300,#006644);">
+                            ACCEDI FASE AUDIO
+                        </button>
+
+                        <!-- 🟢 NUOVO PULSANTE DA AGGIUNGERE QUI 🟢 -->
+                        <button class="btn" id="geoReconPhaseBtn" onclick="showGeoReconSelection()" style="background: linear-gradient(90deg,#002233,#004455);">
+                            RICOGNIZIONE GEOSPAZIALE
+                        </button>
+
+
+                        <button class="btn" id="resumeListenBtn" style="background: linear-gradient(90deg,#002233,#004455); display:none;">
+                            RITORNA ALLA SESSIONE AUDIO
+                        </button>
+                    </div>
+
+                    <div style="margin-top:18px; color:#888; font-size:0.86em; text-align:center;">
+                        <div id="currentTeamInfo">Squadra: <strong>${currentTeam ? currentTeam : '—'}</strong> &nbsp; | &nbsp; Budget residuo: <strong>€${currentBudget}</strong></div>
+                    </div>
+                </div>
+            `;
+
+            // Colleghiamo gli handler ai pulsanti (se esistono)
+            const disconnectBtn = document.getElementById('disconnectBtn');
+            if (disconnectBtn) disconnectBtn.addEventListener('click', logout);
+
+            const audioPhaseBtn = document.getElementById('audioPhaseBtn');
+            if (audioPhaseBtn) audioPhaseBtn.addEventListener('click', showAudioPasswordPanel);
+
+            // Pulsante opzionale per ritornare all'overlay audio (se è aperto)
+            const resumeBtn = document.getElementById('resumeListenBtn');
+            if (resumeBtn) {
+                resumeBtn.addEventListener('click', () => {
+                    openAudioStage();
+                });
+            }
+
+            // Se l'overlay audio è già attivo (ad es. team ha riaperto la pagina),
+            // mostriamo il bottone "RITORNA ALLA SESSIONE AUDIO" per comodità
+            const audioStage = document.getElementById('audioStage');
+            if (audioStage && audioStage.classList.contains('active')) {
+                const rb = document.getElementById('resumeListenBtn');
+                if (rb) rb.style.display = 'inline-block';
+            }
+
+            document.getElementById('geoReconPhaseBtn')?.addEventListener('click', showGeoReconSelection);
+        }
+
+
+        function logout() {
+            currentTeam = null;
+            currentBudget = 0;
+            document.getElementById('budget').textContent = 'BUDGET: €0';
+            showLoginPanel();
+        }
+
+        function updateTimestamp() {
+            const now = new Date();
+            const el = document.getElementById('timestamp');
+            if (!el) return;
+            el.textContent = now.toLocaleString('it-IT', { hour: '2-digit', minute: '2-digit', second: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' });
+        }
+
+        function updateSignalStrength() {
+            const bars = document.querySelectorAll('.signal-bar');
+            const strength = Math.floor(Math.random() * 5) + 1;
+            bars.forEach((bar, index) => { if (index < strength) bar.classList.add('active'); else bar.classList.remove('active'); });
+        }
+
+        function renderConversations() {
+            const sidebar = document.getElementById('sidebar');
+            sidebar.innerHTML = '';
+            conversations.forEach(conv => {
+                const div = document.createElement('div');
+                div.className = 'conversation-item';
+                // usa event parameter per evitare riferimento a "event" globale
+                div.addEventListener('click', (e) => selectConversation(conv, e));
+
+                // Verifica se è bloccata (non sbloccata) o se costa troppo
+                if (!conv.unlocked || conv.cost > currentBudget) div.classList.add('locked');
+
+                div.innerHTML = `
+                    <div class="conversation-cost">€${conv.cost}</div>
+                    <div class="conversation-id">${conv.id}</div>
+                    <div class="conversation-name">${conv.name}</div>
+                    <div class="conversation-preview">${conv.preview}</div>
+                `;
+                sidebar.appendChild(div);
+            });
+        }
+        
+        async function selectConversation(conv, ev) {
+            // UI Selezione
+            document.querySelectorAll('.conversation-item').forEach(item => item.classList.remove('active'));
+            if (ev && ev.currentTarget) ev.currentTarget.classList.add('active');
+
+            // Se sbloccato, mostra accesso
+            if (conv.unlocked) {
+                showAccessPanel(conv);
+                return;
+            }
+
+            // Se c'è un puzzle ma non abbiamo ancora la domanda, scaricala da 'puzzles'
+            if (conv.puzzle && !conv.puzzle.question) {
+                const chatArea = document.getElementById('chatArea');
+                chatArea.innerHTML = `<div class="access-panel"><h2>DECRITTAZIONE...</h2><div class="loading-bar-container"><div class="loading-bar"></div></div></div>`;
+                
+                try {
+                    const puzzleDoc = await db.collection('puzzles').doc(conv.id).get();
+                    if (puzzleDoc.exists) {
+                        // Aggiorna l'oggetto locale con la domanda scaricata
+                        conv.puzzle.question = puzzleDoc.data().question;
+                        showPuzzlePanel(conv);
+                    } else {
+                        alert("Errore dati enigma per " + conv.id);
+                        showMainInterface();
+                    }
+                } catch (e) {
+                    console.error(e);
+                    alert("Errore rete.");
+                }
+            } else {
+                // Domanda già presente o non necessaria
+                showPuzzlePanel(conv);
+            }
+        }
+
+        // --- FUNZIONE MANCANTE: MOSTRA IL PANNELLO ENIGMA ---
+        function showPuzzlePanel(conv) {
+            const chatArea = document.getElementById('chatArea');
+            const hintCost = conv.puzzle?.hintCost || 0;
+            
+            chatArea.innerHTML = `
+                <div class="access-panel">
+                    <div class="lock-icon">🧩</div>
+                    <h2>${conv.name} - CRIPTATO</h2>
+                    <p style="color:#ffaa00; margin:20px 0; font-size:1.1em;">${conv.puzzle.question}</p>
+                    
+                    <div style="margin: 20px 0;">
+                        <input type="text" id="puzzleAnswer" placeholder="INSERISCI RISPOSTA..." 
+                            style="background:#111; border:1px solid #00ff41; color:#00ff41; padding:10px; width:300px; text-align:center; text-transform:uppercase;">
+                    </div>
+
+                    <div class="access-buttons" style="margin-top:20px;">
+                        <button class="btn" id="decryptBtn">DECRITTA</button>
+                        <button class="btn" id="hintBtn" style="background:#443300; border-color:#ffaa00;">AIUTO (€${hintCost})</button>
+                        <button class="btn" onclick="showMainInterface()">ANNULLA</button>
+                    </div>
+                    <div id="hintArea" style="margin-top:15px; color:#888;"></div>
+                </div>
+            `;
+            
+            // Event Listeners
+            document.getElementById('decryptBtn').addEventListener('click', () => checkPuzzleAnswer(conv.id));
+            document.getElementById('hintBtn').addEventListener('click', () => purchaseAndShowHint(conv.id));
+            
+            // Tasto Invio per confermare
+            document.getElementById('puzzleAnswer').addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') checkPuzzleAnswer(conv.id);
+            });
+            
+            // Focus automatico
+            setTimeout(() => document.getElementById('puzzleAnswer').focus(), 100);
+        }
+        
+        async function checkPuzzleAnswer(convId) {
+            const conv = conversations.find(c => c.id === convId);
+            const inputEl = document.getElementById('puzzleAnswer');
+            if (!conv || !inputEl) return;
+            
+            document.getElementById('decryptBtn').disabled = true;
+            document.getElementById('hintArea').innerHTML = '<span style="color: #ffaa00;">VERIFICA REMOTA...</span>';
+
+            // VERIFICA ONLINE
+            const isCorrect = await checkRemoteAnswer(convId, inputEl.value);
+
+            document.getElementById('decryptBtn').disabled = false;
+
+            if (isCorrect) {
+                conv.unlocked = true;
+                playSystemSound('codice_accettato.mp3'); 
+                setTimeout(() => { showSuccessAndProceed(conv); }, 500);
+                renderConversations();
+            } else {
+                playSystemSound('codice_errato.mp3'); 
+                document.getElementById('hintArea').innerHTML = `<span style="color: #ff4444;">❌ CODICE ERRATO.</span>`;
+            }
+        }
+
+        async function purchaseAndShowHint(convId) {
+            const conv = conversations.find(c => c.id === convId);
+            const hintArea = document.getElementById('hintArea');
+            const hintBtn = document.getElementById('hintBtn');
+            
+            if (!conv || !conv.puzzle || !hintArea || !hintBtn) return;
+
+            const cost = conv.puzzle.hintCost || 0;
+
+            if (cost > currentBudget) {
+                playSystemSound('fondi_insufficienti.mp3');
+                alert("BUDGET INSUFFICIENTE");
+                return;
+            }
+
+            if (cost > 0 && !confirm(`Sei sicuro di voler spendere €${cost} per scaricare l'indizio decrittato?`)) return;
+
+            hintBtn.disabled = true;
+            hintArea.innerHTML = `<span style="color: #ffaa00;" class="glitch">📡 SCARICAMENTO DATI CRIPTATI...</span>`;
+
+            try {
+                // 1. Paga su Firebase
+                const payRes = await updateBudgetFirebase(cost, `Hint ${conv.id}`);
+                
+                if (!payRes.success) {
+                    throw new Error(payRes.error || "Errore transazione");
+                }
+
+                // 2. SCARICA L'INDIZIO DALLA RACCOLTA GIUSTA (secure_data)
+                const docRef = db.collection('secure_data').doc(convId);
+                const docSnap = await docRef.get();
+
+                if (docSnap.exists && docSnap.data().hint) {
+                    const hintText = docSnap.data().hint;
+                    
+                    playSystemSound('acquisto_completato.mp3');
+                    
+                    hintArea.innerHTML = `<span style="color: #00ff41; font-weight: bold;">[DECRITTATO]: ${hintText}</span>`;
+                    hintBtn.textContent = 'ACQUISTATO';
+                } else {
+                    console.error("Indizio non trovato in secure_data per ID:", convId);
+                    hintArea.innerHTML = `<span style="color: #ff4444;">❌ ERRORE DATABASE: Indizio mancante in secure_data.</span>`;
+                }
+
+            } catch (error) {
+                playSystemSound('acquisto_fallito.mp3');
+                console.error(error);
+                hintArea.innerHTML = `<span style="color: #ff4444;">❌ ERRORE: ${error.message}</span>`;
+                hintBtn.disabled = false;
+            }
+        }
+
+        
+
+        function showSuccessAndProceed(conv) {
+            const chatArea = document.getElementById('chatArea');
+            chatArea.innerHTML = `
+                <div class="access-panel">
+                    <div style="color: #00ff41; font-size: 3em;">✅</div>
+                    <h2 style="color: #00ff41;">DECRITTAZIONE COMPLETATA</h2>
+                    <p>Linea ${conv.name} ora accessibile</p>
+                    <p style="color: #ffaa00; margin: 20px 0;">Costo intercettazione: €${conv.cost}</p>
+                    <div class="access-buttons">
+                        <button class="btn" onclick="accessConversation('${conv.id}')">INIZIA INTERCETTAZIONE</button>
+                        <button class="btn" onclick="cancelAccess()">TORNA AL MENU</button>
+                    </div>
+                </div>
+            `;
+            const h2 = chatArea.querySelector('h2');
+            const fx = new TextScramble(h2);
+            setTimeout(() => {
+                fx.setText('DECRITTAZIONE COMPLETATA');
+            }, 200);
+        }
+
+        function showAccessPanel(conv) {
+            const chatArea = document.getElementById('chatArea');
+            chatArea.innerHTML = `
+                <div class="access-panel">
+                    <div class="lock-icon">🔓</div>
+                    <h2>ACCESSO A LINEA: ${conv.name}</h2>
+                    <p>ID Comunicazione: ${conv.id}</p>
+                    <p>Costo operazione: €${conv.cost}</p>
+                    <p class="warning">⚠ L'accesso verrà addebitato immediatamente</p>
+                    <div class="access-buttons">
+                        <button class="btn" onclick="accessConversation('${conv.id}')">AUTORIZZA INTERCETTAZIONE</button>
+                        <button class="btn" onclick="cancelAccess()">ANNULLA</button>
+                    </div>
+                </div>
+            `;
+        }
+
+        
+        // Sostituire completamente la funzione accessConversation esistente con questa versione
+        async function accessConversation(convId) {
+            const conv = conversations.find(c => c.id === convId);
+            if (!conv) return;
+
+            if (conv.cost > currentBudget) {
+                playSystemSound('fondi_insufficienti.mp3');
+                alert('BUDGET INSUFFICIENTE');
+                return;
+            }
+
+            // Animazione Caricamento
+            const chatArea = document.getElementById('chatArea');
+            chatArea.innerHTML = `
+                <div class="access-panel">
+                    <h2>ACCESSO IN CORSO...</h2>
+                    <div class="loading-bar-container"><div class="loading-bar"></div></div>
+                    <p class="warning glitch">⚠ SCARICAMENTO DATI CRIPTATI ⚠</p>
+                </div>
+            `;
+            playAccessSound(); 
+            
+            // Attendi un attimo per l'effetto scenico
+            await new Promise(resolve => setTimeout(resolve, 1500));
+
+            // 1. CHIAMATA FIREBASE PER PAGARE
+            const res = await updateBudgetFirebase(conv.cost, `Accesso Chat ${convId}`);
+            
+            if (res.success) {
+                try {
+                    // 2. PAGAMENTO OK -> SCARICA I MESSAGGI DA FIREBASE (secure_data)
+                    // Perché nel codice locale conv.messages è vuoto!
+                    const docRef = db.collection('secure_data').doc(convId);
+                    const docSnap = await docRef.get();
+
+                    if (docSnap.exists) {
+                        const data = docSnap.data();
+                        
+                        // Debug: vediamo in console cosa arriva (premendo F12)
+                        console.log(`Dati scaricati per ${convId}:`, data);
+
+                        if (data.messages) {
+                            // Assegna i messaggi scaricati all'oggetto locale temporaneo
+                            conv.messages = data.messages;
+                            
+                            playSystemSound('codice_accettato.mp3');
+                            showConversation(conv); // Mostra i messaggi appena scaricati
+                            renderConversations(); // Aggiorna la lista (per segnarlo come letto/pagato se gestito)
+                        } else {
+                            throw new Error("Il documento esiste ma non ha messaggi.");
+                        }
+                    } else {
+                        throw new Error("Documento chat non trovato su Firebase.");
+                    }
+                } catch (e) {
+                    console.error("Errore download chat:", e);
+                    chatArea.innerHTML = `
+                        <div class="access-panel">
+                            <h2 style="color:red">ERRORE DOWNLOAD</h2>
+                            <p>${e.message}</p>
+                            <button class="btn" onclick="showMainInterface()">TORNA INDIETRO</button>
+                        </div>
+                    `;
+                }
+            } else {
+                // Pagamento fallito
+                playSystemSound('accesso_negato.mp3');
+                alert("Errore transazione: " + res.error);
+                showMainInterface();
+            }
+        }
+
+        function showConversation(conv) {
+            const chatArea = document.getElementById('chatArea');
+            let messagesHtml = '';
+            
+            // Controlla se conv.messages esiste ed è un array
+            if (conv.messages && Array.isArray(conv.messages)) {
+                conv.messages.forEach(msg => { 
+                    // QUI È IL PUNTO CRITICO: Controlla le classi CSS
+                    messagesHtml += `
+                        <div class="message ${msg.type}">
+                            <div class="message-header">
+                                <span>${msg.sender}</span>
+                                <span>${msg.time}</span>
+                            </div>
+                            <div class="message-bubble">${msg.message}</div>
+                        </div>
+                    `; 
+                });
+            } else {
+                messagesHtml = '<div style="padding:20px; color:#666;">Nessun messaggio trovato.</div>';
+            }
+
+            chatArea.innerHTML = `
+                <div class="chat-header">
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <div>
+                            <div style="color: #ff4444; font-weight: bold;">${conv.name}</div>
+                            <div style="color: #888; font-size: 0.8em;">ID: ${conv.id} | STATUS: ATTIVO</div>
+                        </div>
+                        <!-- QUI RISOLVIAMO IL PROBLEMA DEL "TORNARE INDIETRO" -->
+                        <button class="btn" onclick="closeConversation()">CHIUDI</button>
+                    </div>
+                </div>
+                <div class="chat-messages" style="flex:1; overflow-y:auto; padding:20px;">
+                    ${messagesHtml}
+                </div>
+            `;
+        }
+
+        function cancelAccess() {
+            const chatArea = document.getElementById('chatArea');
+            chatArea.innerHTML = `
+                <div class="access-panel">
+                    <div class="lock-icon">🔒</div>
+                    <h2>SISTEMA DI INTERCETTAZIONE ATTIVO</h2>
+                    <p>Seleziona una linea telefonica dalla lista per iniziare il monitoraggio.</p>
+                    <p class="warning">⚠ Ogni accesso costa budget. Usare con parsimonia.</p>
+                </div>
+            `;
+        }
+
+        function closeConversation() {
+            // 1. Rimuovi la selezione grafica dalla lista a sinistra
+            document.querySelectorAll('.conversation-item').forEach(item => item.classList.remove('active'));
+            
+            // 2. Ridisegna l'interfaccia principale al centro
+            showMainInterface();
+        }
+
+        function playAccessSound() {
+            try {
+                const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                const oscillator = audioContext.createOscillator();
+                const gainNode = audioContext.createGain();
+                oscillator.connect(gainNode);
+                gainNode.connect(audioContext.destination);
+                oscillator.frequency.value = 800;
+                oscillator.type = 'square';
+                gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.5);
+                oscillator.start(audioContext.currentTime);
+                oscillator.stop(audioContext.currentTime + 0.5);
+            } catch (e) { console.warn('Audio non supportato in questo browser'); }
+        }
+
+        // Funzione per la sintesi vocale
+        function speak(text, options = {}) {
+            if (!('speechSynthesis' in window)) {
+                console.warn("Il browser non supporta la sintesi vocale.");
+                return;
+            }
+            
+            // Ferma qualsiasi discorso precedente per evitare sovrapposizioni
+            window.speechSynthesis.cancel();
+            
+            const utterance = new SpeechSynthesisUtterance(text);
+            
+            // Configurazione della voce
+            utterance.lang = options.lang || 'it-IT'; // Lingua
+            utterance.pitch = options.pitch || 0.8;    // Tono (da 0 a 2)
+            utterance.rate = options.rate || 0.9;     // Velocità (da 0.1 a 10)
+            utterance.volume = options.volume || 0.8;  // Volume (da 0 a 1)
+
+            // Prova a selezionare una voce più "robotica" se disponibile
+            const voices = window.speechSynthesis.getVoices();
+            // 'Google UK English Male' o 'Microsoft David' suonano spesso bene
+            let selectedVoice = voices.find(voice => voice.name === 'Google UK English Male');
+            if (!selectedVoice) {
+            selectedVoice = voices.find(voice => voice.lang === 'it-IT');
+            }
+            utterance.voice = selectedVoice;
+
+            window.speechSynthesis.speak(utterance);
+        }
+
+        // Assicurati di caricare le voci la prima volta
+        window.speechSynthesis.onvoiceschanged = () => {
+        console.log("Voci caricate:", window.speechSynthesis.getVoices().map(v => v.name));
+        };
+
+        // Cache per gli oggetti Audio, per evitare di ricaricarli ogni volta
+        const audioCache = {};
+
+        function playSystemSound(filename) {
+            // Controlla se abbiamo già caricato questo suono
+            if (audioCache[filename]) {
+                audioCache[filename].currentTime = 0; // Riavvolge il suono se è già in riproduzione
+                audioCache[filename].play();
+            } else {
+                const audio = new Audio(`audio/${filename}`); // Assumendo che i file siano nella cartella 'audio'
+                audioCache[filename] = audio; // Salva l'oggetto nella cache
+                audio.play();
+            }
+        }
+
+        class TextScramble {
+            constructor(el) {
+                this.el = el;
+                this.chars = '!<>-_\\/[]{}—=+*^?#________';
+                this.update = this.update.bind(this);
+            }
+            setText(newText) {
+                const oldText = this.el.innerText;
+                const length = Math.max(oldText.length, newText.length);
+                const promise = new Promise((resolve) => this.resolve = resolve);
+                this.queue = [];
+                for (let i = 0; i < length; i++) {
+                const from = oldText[i] || '';
+                const to = newText[i] || '';
+                const start = Math.floor(Math.random() * 40);
+                const end = start + Math.floor(Math.random() * 40);
+                this.queue.push({ from, to, start, end });
+                }
+                cancelAnimationFrame(this.frameRequest);
+                this.frame = 0;
+                this.update();
+                return promise;
+            }
+            update() {
+                let output = '';
+                let complete = 0;
+                for (let i = 0, n = this.queue.length; i < n; i++) {
+                let { from, to, start, end, char } = this.queue[i];
+                if (this.frame >= end) {
+                    complete++;
+                    output += to;
+                } else if (this.frame >= start) {
+                    if (!char || Math.random() < 0.28) {
+                    char = this.chars[Math.floor(Math.random() * this.chars.length)];
+                    this.queue[i].char = char;
+                    }
+                    output += `<span class="text-scramble">${char}</span>`;
+                } else {
+                    output += from;
+                }
+                }
+                this.el.innerHTML = output;
+                if (complete === this.queue.length) {
+                this.resolve();
+                } else {
+                this.frameRequest = requestAnimationFrame(this.update);
+                this.frame++;
+                }
+            }
+            }
+
+
+
+
+        
+
+        // =======================================================================
+        // 🟢 INIZIO BLOCCO JAVASCRIPT FASE GEOSPAZIALE (FINALE MOBILE-READY) 🟢
+        // =======================================================================
+
+        let currentGeoReconMission = null;
+        let selectedPixelCoords = { x: 0, y: 0 };
+
+        // Variabili per gestire Touch vs Scroll
+        let touchStartTime = 0;
+        let touchStartX = 0;
+        let touchStartY = 0;
+        let isDraggingMap = false;
+
+        // 1. SETUP PANZOOM
+        function initializePanzoom() {
+            const mapImage = document.getElementById('mapImage');
+            const mapContainer = document.getElementById('mapContainer');
+            
+            if (mapImage && mapContainer) {
+                if (panzoomInstance) panzoomInstance.destroy();
+                
+                const isMobile = window.innerWidth <= 768;
+                
+                panzoomInstance = Panzoom(mapImage, { 
+                    maxScale: isMobile ? 3 : 5,
+                    minScale: 0.8,
+                    contain: 'outside',
+                    canvas: true,
+                    cursor: 'crosshair',
+                    startScale: isMobile ? 1.2 : 1,
+                    panOnlyWhenZoomed: false,
+                    touchAction: 'none'
+                });
+                
+                // Desktop: wheel zoom
+                if (!isMobile) {
+                    mapContainer.addEventListener('wheel', panzoomInstance.zoomWithWheel);
+                }
+                
+                // Mobile: pinch zoom
+                mapContainer.addEventListener('touchstart', (e) => {
+                    if (e.touches.length === 2) {
+                        e.preventDefault();
+                    }
+                }, { passive: false });
+            }
+        }
+
+        // 2. MATEMATICA COORDINATE
+        function calculateMapCoordinates(clientX, clientY) {
+            const mapImg = document.getElementById('mapImage');
+            const rect = mapImg.getBoundingClientRect();
+            const xRel = Math.max(0, Math.min(clientX - rect.left, rect.width));
+            const yRel = Math.max(0, Math.min(clientY - rect.top, rect.height));
+            const naturalX = (xRel / rect.width) * mapImg.naturalWidth;
+            const naturalY = (yRel / rect.height) * mapImg.naturalHeight;
+            return { x: Math.round(naturalX), y: Math.round(naturalY) };
+        }
+
+        // 3. GESTIONE INPUT (Smart Touch)
+        const onPointerDown = (e) => {
+            isDraggingMap = false;
+            touchStartTime = Date.now();
+            touchStartX = e.touches ? e.touches[0].clientX : e.clientX;
+            touchStartY = e.touches ? e.touches[0].clientY : e.clientY;
+        };
+
+        const onPointerMove = (e) => {
+            if (e.touches && e.touches.length > 1) return; // Ignora multi-touch
+            
+            const cx = e.touches ? e.touches[0].clientX : e.clientX;
+            const cy = e.touches ? e.touches[0].clientY : e.clientY;
+            
+            // Threshold più ampio per mobile
+            const threshold = e.touches ? 15 : 10;
+            if (Math.abs(cx - touchStartX) > threshold || Math.abs(cy - touchStartY) > threshold) {
+                isDraggingMap = true;
+            }
+            
+            // Aggiorna coordinate testo (solo PC solitamente)
+            if (!e.touches) {
+                const coords = calculateMapCoordinates(cx, cy);
+                const out = document.getElementById('coordsOutput');
+                if(out) out.textContent = `X: ${coords.x}, Y: ${coords.y}`;
+                
+                const cross = document.getElementById('crosshairs');
+                if(cross) {
+                    const rect = document.getElementById('mapContainer').getBoundingClientRect();
+                    cross.style.left = (cx - rect.left) + 'px';
+                    cross.style.top = (cy - rect.top) + 'px';
+                }
+            }
+        };
+
+        const onPointerUp = (e) => {
+            if (isDraggingMap) return; // Se trascinavi, ignora
+
+            let clientX, clientY;
+            if (e.changedTouches && e.changedTouches.length > 0) {
+                clientX = e.changedTouches[0].clientX;
+                clientY = e.changedTouches[0].clientY;
+            } else {
+                clientX = e.clientX;
+                clientY = e.clientY;
+            }
+
+            const coords = calculateMapCoordinates(clientX, clientY);
+            selectedPixelCoords = coords;
+
+            // UI Aggiornamento
+            const out = document.getElementById('coordsOutput');
+            if(out) out.textContent = `X: ${coords.x}, Y: ${coords.y}`;
+
+            const pin = document.getElementById('targetPin');
+            const rect = document.getElementById('mapContainer').getBoundingClientRect();
+            pin.style.display = 'block';
+            pin.style.left = (clientX - rect.left) + 'px';
+            pin.style.top = (clientY - rect.top) + 'px';
+        };
+
+        // 4. ASSEGNAZIONE LISTENER
+        const mapContainer = document.getElementById('mapContainer');
+        mapContainer.addEventListener('mousedown', onPointerDown);
+        mapContainer.addEventListener('mousemove', onPointerMove);
+        mapContainer.addEventListener('mouseup', onPointerUp);
+        mapContainer.addEventListener('touchstart', onPointerDown, {passive: true});
+        mapContainer.addEventListener('touchmove', onPointerMove, {passive: true});
+        mapContainer.addEventListener('touchend', onPointerUp);
+
+
+        // 5. APERTURA MENU
+        function showGeoReconSelection() {
+            const stage = document.getElementById('geoReconSelectionStage');
+            const missionList = document.getElementById('missionList');
+            if (stage.parentElement !== document.body) {
+                document.body.appendChild(stage);
+                document.body.appendChild(document.getElementById('geoReconStage'));
+            }
+            missionList.innerHTML = '';
+            geoReconMissions.forEach(mission => {
+                const div = document.createElement('div');
+                div.className = 'mission-item';
+                if (mission.solved) div.classList.add('solved');
+                div.innerHTML = `<strong>${mission.id}: ${mission.title}</strong><div style="font-size:0.8em;color:#888;">Costo: €${mission.cost} ${mission.solved ? '| ✅ FATTO' : ''}</div>`;
+                if (!mission.solved) div.addEventListener('click', () => startGeoReconMission(mission.id));
+                missionList.appendChild(div);
+            });
+            stage.style.display = 'flex';
+        }
+
+        // 6. AVVIO MISSIONE
+        async function startGeoReconMission(missionId) {
+            const mission = geoReconMissions.find(m => m.id === missionId);
+            if (!mission) return;
+            
+            if (mission.cost > currentBudget && !mission.solved) {
+                alert('BUDGET INSUFFICIENTE'); return;
+            }
+            if (!mission.solved && !confirm(`Avviare missione? (€${mission.cost})`)) return;
+
+            document.getElementById('missionList').innerHTML = '<div style="color:#00ff41; padding:20px;">CONNESSIONE...</div>';
+            
+            const res = await updateBudgetFirebase(mission.cost, `Start GEO ${mission.id}`);
+            
+            if (res.success) {
+                try {
+                    const docSnap = await db.collection('secure_data').doc(missionId).get();
+                    if (docSnap.exists) {
+                        const data = docSnap.data();
+                        currentGeoReconMission = mission;
+                        currentGeoReconMission.clue = data.clue;
+                        currentGeoReconMission.target = { 
+                            x: Number(data.target_x), y: Number(data.target_y), radius: Number(data.radius) 
+                        };
+                        currentGeoReconMission.reward = data.reward;
+
+                        document.getElementById('budget').textContent = `BUDGET: €${currentBudget}`;
+                        document.getElementById('reconClue').innerHTML = currentGeoReconMission.clue;
+                        document.getElementById('reconAttemptCost').textContent = mission.attemptCost;
+                        document.getElementById('reconFeedback').innerHTML = '';
+                        document.getElementById('targetPin').style.display = 'none';
+                        document.getElementById('reconActions').style.display = 'block';
+                        
+                        document.getElementById('geoReconSelectionStage').style.display = 'none';
+                        document.getElementById('geoReconStage').style.display = 'flex';
+                        initializePanzoom();
+                        if(debugMode) document.getElementById('adminSetTargetBtn').style.display = 'block';
+                    } else { throw new Error("Dati mancanti."); }
+                } catch(e) {
+                    alert("Errore: " + e.message); showGeoReconSelection();
+                }
+            } else {
+                alert("Errore pagamento"); showGeoReconSelection();
+            }
+        }
+
+        // 7. CONFERMA POSIZIONE
+        document.getElementById('confirmLocationBtn').addEventListener('click', async () => {
+            if (!currentGeoReconMission || !currentGeoReconMission.target) return;
+            if (document.getElementById('targetPin').style.display === 'none') {
+                alert("Seleziona un punto."); return;
+            }
+            
+            const cost = currentGeoReconMission.attemptCost;
+            if(cost > currentBudget) { 
+                document.getElementById('reconFeedback').innerHTML = '❌ Budget basso!'; return; 
+            }
+
+            document.getElementById('reconFeedback').innerHTML = 'CALCOLO...';
+            const res = await updateBudgetFirebase(cost, `Tentativo ${currentGeoReconMission.id}`);
+            if(!res.success) { document.getElementById('reconFeedback').innerHTML = "❌ Errore"; return; }
+
+            const t = currentGeoReconMission.target;
+            const p = selectedPixelCoords;
+            const dist = Math.sqrt(Math.pow(p.x - t.x, 2) + Math.pow(p.y - t.y, 2));
+
+            if (dist <= t.radius) {
+                playSystemSound('enigma_risolto.mp3');
+                document.getElementById('reconFeedback').innerHTML = "<span style='color:#00ff41'>✅ TANGO DOWN</span>";
+                document.getElementById('reconClue').innerHTML += `<hr><br><strong>${currentGeoReconMission.reward}</strong>`;
+                currentGeoReconMission.solved = true;
+                document.getElementById('reconActions').style.display = 'none';
+            } else {
+                playSystemSound('enigma_errato.mp3');
+                document.getElementById('reconFeedback').innerHTML = `❌ ERRORE (Dist: ${Math.round(dist)})`;
+            }
+        });
+
+        // 8. ADMIN SAVE
+        document.getElementById('adminSetTargetBtn').addEventListener('click', async () => {
+            if (!currentGeoReconMission || !selectedPixelCoords.x) return;
+            if (prompt("Password Admin:") !== "MARCO123") return;
+
+            try {
+                await db.collection('secure_data').doc(currentGeoReconMission.id).update({
+                    target_x: selectedPixelCoords.x,
+                    target_y: selectedPixelCoords.y
+                });
+                alert("SALVATO SU FIREBASE!");
+                currentGeoReconMission.target.x = selectedPixelCoords.x;
+                currentGeoReconMission.target.y = selectedPixelCoords.y;
+            } catch (e) { alert(e.message); }
+        });
+
+        document.getElementById('closeGeoReconStage').addEventListener('click', () => {
+            document.getElementById('geoReconStage').style.display = 'none';
+        });
+        document.getElementById('closeReconSelection').addEventListener('click', () => {
+            document.getElementById('geoReconSelectionStage').style.display = 'none';
+        });
+
+        // =======================================================================
+        // 🟢 FINE BLOCCO JAVASCRIPT FASE GEOSPAZIALE 🟢
+        // =======================================================================
+
+
+        /* --------------------- PHASE 2: AUDIO INTERCEPTION --------------------- */
+        /* CONFIG: parola d'ordine master per abilitare la fase (modifica qui) */
+        //const PHASE_TWO_MASTER_PASSWORD = ''; // -> cambia questa parola d'ordine a piacere
+
+        // Utility: apri overlay audio
+        function openAudioStage() {
+        document.getElementById('audioStage').classList.add('active');
+        document.getElementById('audioStage').setAttribute('aria-hidden','false');
+        renderAudioPlaylist();
+        attachAudioHandlers();
+        }
+
+        // chiudi overlay audio
+        function closeAudioStage() {
+        const aud = document.getElementById('cinemaAudio');
+        try { aud.pause(); aud.currentTime = 0; } catch(e){}
+        document.getElementById('audioStage').classList.remove('active');
+        document.getElementById('audioStage').setAttribute('aria-hidden','true');
+        document.getElementById('audioLockNotice').textContent = '';
+        }
+
+        // mostra pannello per inserire parola d'ordine master (da chiamare da showMainInterface)
+        function showAudioPasswordPanel() {
+        const chatArea = document.getElementById('chatArea');
+        chatArea.innerHTML = `
+            <div class="access-panel">
+            <div class="lock-icon">🎧</div>
+            <h2>FASE AUDIO - INSERISCI PAROLA D'ORDINE</h2>
+            <p>Inserisci la parola d'ordine per abilitare le intercettazioni audio.</p>
+            <div style="margin:20px 0;">
+                <input type="text" id="phase2Pass" placeholder="parola d'ordine..."
+                    style="background:#1a1a1a; border:1px solid #00ff41; color:#00ff41; padding:10px; width:260px; text-align:center;">
+            </div>
+            <div class="access-buttons">
+                <button class="btn" id="confirmPhase2">ABILITA FASE AUDIO</button>
+                <button class="btn" onclick="showMainInterface()">ANNULLA</button>
+            </div>
+            <div id="phase2Msg" style="margin-top:12px;color:#ff6666;"></div>
+            </div>
+        `;
+        document.getElementById('phase2Pass').addEventListener('keypress', (e)=>{ if(e.key==='Enter') checkPhase2Password(); });
+        document.getElementById('confirmPhase2').addEventListener('click', checkPhase2Password);
+        }
+
+        // controlla la parola d'ordine master
+        async function checkPhase2Password() {
+            const v = (document.getElementById('phase2Pass').value || '').trim();
+            if (!v) return;
+
+            document.getElementById('phase2Msg').textContent = 'VERIFICA...';
+            
+            // Controlla nel DB un documento speciale chiamato 'FASE_AUDIO_MASTER'
+            const isCorrect = await checkRemoteAnswer('FASE_AUDIO_MASTER', v);
+
+            if (isCorrect) {
+                playSystemSound('accesso_autorizzato.mp3');
+                openAudioStage();
+            } else {
+                playSystemSound('accesso_negato.mp3');
+                document.getElementById('phase2Msg').textContent = 'Password errata.';
+            }
+        }
+
+        /* Render playlist a destra leggendo conversations con proprietà .audio */
+        function renderAudioPlaylist() {
+        const list = document.getElementById('audioPlaylist');
+        list.innerHTML = '';
+        conversations.forEach(conv => {
+            if (!conv.audio) return;
+            const lockedClass = conv.audio.locked ? 'locked' : '';
+            const div = document.createElement('div');
+            div.className = `audio-tile ${lockedClass}`;
+            div.setAttribute('data-convid', conv.id);
+            div.innerHTML = `
+            <div style="font-weight:800; color:#ff4444; width:68px;">${conv.id}</div>
+            <div style="flex:1;">
+                <div style="font-weight:700; color:#00ff41;">${conv.name}</div>
+                <div class="meta" style="margin-top:4px;">${conv.preview}</div>
+            </div>
+            <div class="cost">€${conv.audio.cost}</div>
+            `;
+            div.addEventListener('click', ()=> selectAudioTile(conv.id));
+            list.appendChild(div);
+        });
+        }
+
+        /* gestione click su tile: mostra info e/o area puzzle e prepara audio */
+        function selectAudioTile(convId) {
+        const conv = conversations.find(c => c.id === convId);
+        if (!conv || !conv.audio) return;
+        const info = document.getElementById('audioTitle');
+        const sub = document.getElementById('audioSubtitle');
+        info.textContent = `${conv.name}`;
+        sub.textContent = `Costo: €${conv.audio.cost} | Traccia: ${conv.audio.file || '—'}`;
+
+        // se locked: mostra il form per sbloccare (password o puzzle)
+        const puzzleArea = document.getElementById('audioPuzzleArea');
+        puzzleArea.innerHTML = '';
+        document.getElementById('audioLockNotice').textContent = '';
+
+        if (conv.audio.locked) {
+            // se c'è una unlockByPassword esponila
+            if (conv.audio.unlockByPassword) {
+            puzzleArea.innerHTML = `
+                <div style="margin-top:8px;">
+                <input id="audioPwd" placeholder="Inserisci parola d'ordine traccia..." style="background:#111;border:1px solid #00ff41;color:#00ff41;padding:8px;width:220px;">
+                <button class="btn" id="tryAudioPwd">CONFERMA</button>
+                </div>
+            `;
+            document.getElementById('tryAudioPwd').addEventListener('click', ()=> tryUnlockByPassword(conv));
+            document.getElementById('audioPwd').addEventListener('keypress', (e)=>{ if(e.key==='Enter') tryUnlockByPassword(conv); });
+            document.getElementById('audioLockNotice').textContent = '🔒 Traccia bloccata - richiede parola d\'ordine o acquisto';
+            } else if (conv.audio.puzzle) {
+            // mostra enigma/puzzle
+            puzzleArea.innerHTML = `
+                <div style="margin-top:8px;">
+                <div style="color:#ffaa00; margin-bottom:8px;">🧩 ${conv.audio.puzzle.question}</div>
+                <input id="audioPuzzleAnswer" placeholder="Inserisci risposta..." style="background:#111;border:1px solid #00ff41;color:#00ff41;padding:8px;width:220px;">
+                <button class="btn" id="tryAudioPuzzle">VERIFICA</button>
+                </div>
+            `;
+            document.getElementById('tryAudioPuzzle').addEventListener('click', ()=> tryUnlockPuzzle(conv));
+            document.getElementById('audioPuzzleAnswer').addEventListener('keypress', (e)=>{ if(e.key==='Enter') tryUnlockPuzzle(conv); });
+            document.getElementById('audioLockNotice').textContent = '🔒 Traccia bloccata - risolvi l\'enigma per sbloccare';
+            } else {
+            // opzione: compra immediatamente (sottrazione budget)
+            puzzleArea.innerHTML = `
+                <div style="margin-top:8px;">
+                <div style="margin-bottom:8px;">Questa traccia è bloccata. Puoi acquistare l'accesso.</div>
+                <button class="btn" id="buyAudio">ACQUISTA ACCESSO (€${conv.audio.cost})</button>
+                </div>
+            `;
+            document.getElementById('buyAudio').addEventListener('click', ()=> purchaseAudio(conv));
+            document.getElementById('audioLockNotice').textContent = '🔒 Traccia bloccata';
+            }
+            // imposta source ma non riprodurre finché sbloccata
+            document.getElementById('cinemaAudio').src = '';
+            return;
+        }
+
+        // se sbloccato: carica traccia e mostra play
+        document.getElementById('cinemaAudio').src = conv.audio.file;
+        document.getElementById('cinemaAudio').setAttribute('data-convid', conv.id);
+        document.getElementById('audioLockNotice').textContent = '';
+        }
+
+        
+        // 3. tryUnlockByPassword CORRETTA
+        async function tryUnlockByPassword(conv) {
+            const v = (document.getElementById('audioPwd').value || '').trim();
+            if (!v) return;
+
+            document.getElementById('audioLockNotice').textContent = 'VERIFICA REMOTA...';
+            
+            // Verifica usando l'ID composto COMMS-XXX_AUDIO
+            const isCorrect = await checkRemoteAnswer(`${conv.id}_AUDIO`, v);
+
+            if (isCorrect) {
+                playSystemSound('accesso_autorizzato.mp3');
+                document.getElementById('audioLockNotice').textContent = '✅ Identità confermata.';
+                // Mostra bottone acquisto
+                document.getElementById('audioPuzzleArea').innerHTML = `
+                    <div style="margin-top:8px;">
+                        <button class="btn" id="buyAudioAfterPwd">ACQUISTA TRACCIA (€${conv.audio.cost})</button>
+                    </div>
+                `;
+                document.getElementById('buyAudioAfterPwd').addEventListener('click', () => purchaseAudio(conv));
+            } else {
+                playSystemSound('accesso_negato.mp3');
+                document.getElementById('audioLockNotice').textContent = '❌ Password errata.';
+            }
+        }
+        
+        async function tryUnlockPuzzle(conv) {
+            const ans = (document.getElementById('audioPuzzleAnswer').value || '').trim();
+            if (!ans) return;
+
+            const notice = document.getElementById('audioLockNotice');
+            notice.textContent = 'VERIFICA HASH...';
+
+            // Verifica Hash Locale (presuppone che tu aggiunga hashedAnswer all'oggetto audio.puzzle)
+            if (verifyAnswer(ans, conv.audio.puzzle?.hashedAnswer)) {
+                playSystemSound('accesso_autorizzato.mp3');
+                notice.textContent = '✅ Enigma risolto - procedi al pagamento';
+                
+                const puzzleArea = document.getElementById('audioPuzzleArea');
+                puzzleArea.innerHTML = `
+                    <div style="margin-top:8px;">
+                        <div style="margin-bottom:8px; color:#00ff41;">Enigma risolto. Acquista per ascoltare.</div>
+                        <button class="btn" id="buyAudioAfterPuzzle">ACQUISTA TRACCIA (€${conv.audio.cost})</button>
+                    </div>
+                `;
+                document.getElementById('buyAudioAfterPuzzle').addEventListener('click', () => purchaseAudio(conv));
+            } else {
+                playSystemSound('accesso_negato.mp3');
+                notice.textContent = '❌ Risposta sbagliata.';
+            }
+        }
+        
+
+        
+        async function purchaseAudio(conv) {
+            if (!conv || !conv.audio) {
+                console.error("Errore dati audio");
+                return;
+            }
+            
+            // Il costo è ora salvato nell'oggetto audio (scaricato dal manifest)
+            const price = Number(conv.audio.cost || 0);
+
+            if (price > currentBudget) { 
+                playSystemSound('fondi_insufficienti.mp3'); 
+                alert('BUDGET INSUFFICIENTE'); 
+                return; 
+            }
+
+            if (!confirm(`Confermare l'acquisto della traccia audio per €${price}?`)) return;
+
+            // Blocca UI
+            const notice = document.getElementById('audioLockNotice');
+            notice.textContent = '🔄 Transazione e download sicuro...';
+            document.querySelectorAll('.btn').forEach(b => b.disabled = true);
+
+            try {
+                // 1. PAGA SU FIREBASE
+                const res = await updateBudgetFirebase(price, `Audio ${conv.id}`);
+
+                if (res.success) {
+                    // 2. SCARICA IL FILE URL DA 'secure_data'
+                    const secretDoc = await db.collection('secure_data').doc(conv.id).get();
+                    
+                    if (secretDoc.exists && secretDoc.data().audioUrl) {
+                        // Successo! Aggiorniamo l'oggetto locale con l'URL vero
+                        conv.audio.file = secretDoc.data().audioUrl;
+                        conv.audio.locked = false;
+                        
+                        playSystemSound('acquisto_completato.mp3');
+                        notice.textContent = '✅ Download completato.';
+                        
+                        // Aggiorna Interfaccia
+                        renderAudioPlaylist();
+                        selectAudioTile(conv); // Ricarica il tile (ora mostrerà il player)
+                    } else {
+                        throw new Error("URL Audio non trovato nel database.");
+                    }
+                } else {
+                    throw new Error(res.error || "Transazione fallita");
+                }
+            } catch (error) {
+                console.error("Errore acquisto audio:", error);
+                playSystemSound('acquisto_fallito.mp3');
+                alert(`Acquisto fallito: ${error.message}`);
+                notice.textContent = '❌ Errore download.';
+            } finally {
+                // Riabilita UI
+                document.querySelectorAll('.btn').forEach(b => b.disabled = false);
+            }
+        }
+
+
+        /* attacca handler per il player e per chiudere l'overlay */
+        function attachAudioHandlers() {
+        const closeBtn = document.getElementById('closeAudioStage');
+        if (closeBtn) closeBtn.onclick = closeAudioStage;
+
+        // inizializza waveform visual di base (random bars animate)
+        const wave = document.getElementById('cinematicWave');
+        if (wave && wave.children.length === 0) {
+            for (let i = 0; i < 20; i++) {
+            const b = document.createElement('div');
+            b.className = 'bar';
+            b.style.height = `${10 + Math.floor(Math.random()*50)}%`;
+            wave.appendChild(b);
+            }
+            // animazione semplice
+            setInterval(()=> {
+            const bars = wave.querySelectorAll('.bar');
+            bars.forEach(bar => { bar.style.height = `${10 + Math.floor(Math.random()*90)}%`; });
+            }, 350);
+        }
+        }
+
+        /* rende persistente l'unlock (opzionale): chiamata a server per marcare 'unlocked' - da implementare lato Apps Script */
+        async function markAudioUnlockedOnServer(team, convId) {
+        // se implementi lato Apps Script, qui puoi chiamare action: 'unlock_audio'
+        // return await fetch(...);
+        return;
+        }
+
+
+        // Avvia l'applicazione
+        init();
+    </script>
+</body>
+</html>
